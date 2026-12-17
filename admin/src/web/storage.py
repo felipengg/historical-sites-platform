@@ -20,12 +20,8 @@ class Storage:
             )
             buckets = self._client.list_buckets()
             print("Buckets:", [bucket.name for bucket in buckets])
-        except Exception as e:
-            print(f"Error initializing Minio client: {e}")
-            print("Server:", app.config["MINIO_SERVER"])
-            print("Access Key:", app.config["MINIO_ACCESS_KEY"])
-            print("Secret Key:", app.config["MINIO_SECRET_KEY"])
-            print("Secure:", app.config.get("MINIO_SECURE"))
+        except Exception:
+            app.logger.warning("Could not initialize object storage. Check local MinIO settings.")
             self._client = None
 
         if app.config.get("MINIO_AUTO_WIPE", False):
