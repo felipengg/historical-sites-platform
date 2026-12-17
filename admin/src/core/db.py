@@ -16,22 +16,12 @@ def initialize_db(app, env):
 
     db.init_app(app)
 
-    with app.app_context():
-        if env == "development":
-            if (
-                environ.get("AUTO_RESET_DB") == "True"
-                or environ.get("AUTO_RESET_DB") is None
-            ):
-                reset_db()
-                load_data()
-                seed(app)
-            pass
-
-        elif env == "production":
+    # Recreating tables and loading demo credentials is an explicit local-only action.
+    if env == "development" and environ.get("AUTO_RESET_DB", "").lower() == "true":
+        with app.app_context():
             reset_db()
             load_data()
             seed(app)
-            pass
 
 
 def reset_db():
