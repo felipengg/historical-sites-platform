@@ -1,51 +1,11 @@
-# portal
+# Portal de Sitios Históricos
 
-Grupo41
+Interfaz Vue para explorar los sitios y consultar sus detalles. Proyecto del Grupo 41 de la Facultad de Informática, UNLP. La administración y la API están en `../admin/`.
 
-Integrantes:
-- Matias Lozano
-- Mateo Ricci
-- Manuel Tierno
-- Dante Colli
-- Felipe Niño Gómez
+## Demo local
 
-## Recommended IDE Setup
+1. Levantá la API según el [README principal](../README.md#demo-local).
+2. Usá Node.js 20.19+ (rama 20) o 22.12+. En esta carpeta, copiá `.env.example` como `.env`.
+3. Ejecutá `npm ci` y `npm run dev`. Abrí la dirección que indica Vite.
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
-
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd) 
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
-
-```sh
-npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
-npm run dev
-```
-
-### Compile and Minify for Production
-
-```sh
-npm run build
-```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
-```
+`VITE_API_URL` debe terminar en `/api`. Para comprobar que el portal compila, ejecutá `npm run build`. La autenticación con Google requiere credenciales de OAuth propias; no guardes secretos del servidor en variables `VITE_*`.
