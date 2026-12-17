@@ -13,6 +13,9 @@ db = SQLAlchemy()
 ## Tener en cuenta por si hay un problema mas adelante
 def initialize_db(app, env):
     from src.core.models.User import User
+    # Register relationships before API schema imports configure SQLAlchemy.
+    from src.core.models.oauth_user import OAuthUser
+    from src.core.models.favorite import Favorite
 
     db.init_app(app)
 
