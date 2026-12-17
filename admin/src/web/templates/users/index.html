@@ -1,0 +1,161 @@
+{% extends "layout.html" %}
+
+{% block title %}Usuarios{% endblock %}
+
+{% block content %}
+
+<!-- Filtros / Búsqueda avanzada -->
+<form class="card card-body mb-3" method="get" action="{{ url_for('users.index') }}">
+  <div class="row g-3">
+
+    <!-- Email -->
+    <div class="col-md-4">
+      <label class="form-label text-black">Email</label>
+      <input class="form-control" type="text" name="email" value="{{ request.args.get('email','') }}">
+    </div>
+
+    <!-- Rol -->
+    <div class="col-md-4">
+      <label class="form-label text-black">Rol</label>
+      <select class="form-select" name="rol">
+        <option value="">-- Todos --</option>
+        {% for opt in ['usuario', 'editor', 'admin'] %}
+          <option value="{{ opt }}" {{ 'selected' if request.args.get('rol')==opt else '' }}>{{ opt }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Activo -->
+    <div class="col-md-4">
+      <label class="form-label text-black">Activo</label>
+      <select class="form-select" name="activo">
+        <option value=None>-- Todos --</option>
+        <option value=True {{ 'selected' if request.args.get('activo')==True else "" }}>Sí</option>
+        <option value=False {{ 'selected' if request.args.get('activo')==False else "" }}>No</option>
+      </select>
+    </div>
+
+    <!-- Botones -->
+    <div class="col-12 d-flex gap-2 mt-3">
+      <button class="btn btn-primary" type="submit">Buscar</button>
+      <button class="btn btn-secondary" type="button" onclick="window.location='{{ url_for('users.index') }}'">Limpiar</button>
+      <div class="ms-auto d-flex gap-2">
+        {% if has_permission('user_new') %}
+          <a class="btn btn-success" href="{{ url_for('users.create') }}">Nuevo usuario</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</form>
+
+<!-- Listado -->
+<h1 class="mb-3">Listado de Usuarios</h1>
+<div class="table-responsive">
+<table class="table table-striped align-middle">
+  <thead>
+    <tr>
+        <th>Nombre</th>
+        <th>Apellido</th>
+        <th>Email</th>
+        <th>
+          <a href="{{ url_for('users.index', order_by='creado', order=('asc' if current_sort != 'creado' or current_order == 'desc' else 'desc'), page=request.args.get('page', 1)) }}" 
+             class="text-decoration-none text-dark align-items-center gap-1">
+            Creación
+            {% if current_sort == 'creado' %}
+              {% if current_order == 'asc' %}
+                <i class="bi bi-arrow-up"> ↑ </i>
+              {% else %}
+                <i class="bi bi-arrow-down"> ↓ </i>
+              {% endif %}
+                <a href="{{ url_for('users.index', order_by='id', order='asc', page=request.args.get('page', 1)) }}" 
+                  class="text-muted text-decoration-none" title="Quitar ordenamiento">
+                 <i class="bi bi-x"> x </i>
+                </a>
+            {% else %}
+              <i class="bi bi-arrow-down-up text-muted"> ↕ </i>
+            {% endif %}
+          </a>
+        </th>
+        <th>Rol</th>
+        <th>Activo</th>
+        <th>Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for user in list.items %}
+      <tr>
+        <td>{{ user.nombre }}</td>
+        <td>{{ user.apellido }}</td>
+        <td>{{ user.email }}</td>
+        <td>{{ user.creado.strftime('%d-%m-%Y - %H:%M:%S') }}</td>
+        <td>{{ user.rol_relacion.nombre }}</td>
+        <td>
+          {% if has_permission('user_update') %}
+            {% if not user.es_super_admin and not user.rol_relacion.nombre == "admin" %}
+            <form action="{{ url_for('users.toggle_activo', user_id=user.id, **request.args) }}" method="POST">
+                <label class="switch">
+                    <input type="checkbox"
+                          {% if user.activo %}checked{% endif %}
+                          onchange="this.form.submit()">
+                    <span class="slider round"></span>
+                </label>
+            </form>
+            {% endif %}
+          {% endif %}
+        </td>
+        <td class="align-middle">
+          <div class="d-flex gap-2">
+            {% if has_permission('user_update') or session.get('es_super_admin') %}
+              <a class="btn btn-sm btn-outline-primary" href="{{ url_for('users.edit', user_id=user.id) }}">Editar</a>
+            {% endif %}
+            {% if has_permission('user_destroy') %}
+              {% if user.rol != "superadmin" %}
+              <form method="post" action="{{ url_for('users.delete', user_id=user.id, **request.args) }}" onsubmit="return confirm('¿Eliminar usuario?');">
+              <button class="btn btn-sm btn-outline-danger" type="submit">Eliminar</button>
+              {% endif %}
+            {% endif %}
+            </form>
+          </div>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="10" class="text-center text-muted">Sin resultados</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<!-- Paginación -->
+<nav aria-label="Paginación">
+  <ul class="pagination">
+    {% if list.has_prev %}
+      <li class="page-item">
+        <a class="page-link" href="{{ url_for('users.index', page=list.prev_num) }}">&laquo; Anterior</a>
+      </li>
+    {% else %}
+      <li class="page-item disabled"><span class="page-link">&laquo; Anterior</span></li>
+    {% endif %}
+
+    {% for p in list.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+      {% if p %}
+        {% if p == list.page %}
+          <li class="page-item active"><span class="page-link">{{ p }}</span></li>
+        {% else %}
+          <li class="page-item">
+            <a class="page-link" href="{{ url_for('users.index', page=p) }}">{{ p }}</a>
+          </li>
+        {% endif %}
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+    {% endfor %}
+
+    {% if list.has_next %}
+      <li class="page-item">
+        <a class="page-link" href="{{ url_for('users.index', page=list.next_num) }}">Siguiente &raquo;</a>
+      </li>
+    {% else %}
+      <li class="page-item disabled"><span class="page-link">Siguiente &raquo;</span></li>
+    {% endif %}
+  </ul>
+</nav>
+{% endblock %}

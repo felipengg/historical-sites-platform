@@ -1,0 +1,129 @@
+{% extends "layout.html" %}
+
+{% block title %}Configuración - Modo Mantenimiento{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <i class="fas fa-tools"></i>
+                        Modo Mantenimiento
+                    </h3>
+                    <div class="card-tools">
+                        <a href="{{ url_for('flags.index') }}" class="btn btn-sm btn-secondary">
+                            <i class="fas fa-arrow-left"></i> Volver a Flags
+                        </a>
+                    </div>
+                </div>
+                
+                <div class="card-body">
+                    {% if maintenance_flag and maintenance_flag.esta_activa %}
+                        <div class="alert alert-warning">
+                            <h5><i class="fas fa-exclamation-triangle"></i> Modo Mantenimiento ACTIVADO</h5>
+                            <p><strong>Mensaje actual:</strong> {{ maintenance_flag.mensaje_mantenimiento }}</p>
+                            <small class="text-muted">Los usuarios regulares no pueden acceder a la aplicación</small>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-success">
+                            <h5><i class="fas fa-check-circle"></i> Aplicación Funcionando Normalmente</h5>
+                            <p>Todos los usuarios pueden acceder sin restricciones</p>
+                        </div>
+                    {% endif %}
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <!-- Activar Mantenimiento -->
+                            <div class="card {% if maintenance_flag and maintenance_flag.esta_activa %}border-warning{% else %}border-primary{% endif %}">
+                                <div class="card-header">
+                                    <h5 class="mb-0">Activar Modo Mantenimiento</h5>
+                                </div>
+                                <div class="card-body">
+                                    <form method="POST">
+                                        <div class="form-group">
+                                            <label for="mensaje_mantenimiento">Mensaje para los usuarios:</label>
+                                            <textarea class="form-control" 
+                                                    id="mensaje_mantenimiento" 
+                                                    name="mensaje_mantenimiento" 
+                                                    rows="3" 
+                                                    placeholder="Ej: Estamos realizando mantenimiento programado. Volveremos pronto."
+                                                    {% if maintenance_flag and maintenance_flag.esta_activa %}disabled{% endif %}
+                                                    required>{% if maintenance_flag %}{{ maintenance_flag.mensaje_mantenimiento }}{% endif %}</textarea>
+                                        </div>
+                                        
+                                        {% if not maintenance_flag or not maintenance_flag.esta_activa %}
+                                            <button type="submit" name="action" value="activate" class="btn btn-warning">
+                                                <i class="fas fa-tools"></i> Activar Mantenimiento
+                                            </button>
+                                        {% else %}
+                                            <button type="button" class="btn btn-warning" disabled>
+                                                <i class="fas fa-tools"></i> Mantenimiento Activo
+                                            </button>
+                                        {% endif %}
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <!-- Desactivar Mantenimiento -->
+                            <div class="card {% if maintenance_flag and maintenance_flag.esta_activa %}border-success{% else %}border-secondary{% endif %}">
+                                <div class="card-header">
+                                    <h5 class="mb-0">Desactivar Modo Mantenimiento</h5>
+                                </div>
+                                <div class="card-body">
+                                    <p class="text-muted">
+                                        Permitir el acceso normal a todos los usuarios de la aplicación.
+                                    </p>
+                                    
+                                    {% if maintenance_flag and maintenance_flag.esta_activa %}
+                                        <form method="POST">
+                                            <button type="submit" name="action" value="deactivate" class="btn btn-success">
+                                                <i class="fas fa-play"></i> Reactivar Aplicación
+                                            </button>
+                                        </form>
+                                    {% else %}
+                                        <button type="button" class="btn btn-secondary" disabled>
+                                            <i class="fas fa-play"></i> Aplicación Activa
+                                        </button>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Información adicional -->
+                    <div class="row mt-4">
+                        <div class="col-md-12">
+                            <div class="card border-info">
+                                <div class="card-header bg-info text-white">
+                                    <h6 class="mb-0"><i class="fas fa-info-circle"></i> Información Importante</h6>
+                                </div>
+                                <div class="card-body">
+                                    <ul>
+                                        <li><strong>Super Administradores:</strong> Pueden acceder normalmente incluso durante el mantenimiento</li>
+                                        <li><strong>Usuarios Regulares:</strong> Verán el mensaje de mantenimiento y no podrán iniciar sesión</li>
+                                        <li><strong>Sesiones Activas:</strong> Los usuarios ya conectados serán desconectados en su próxima acción</li>
+                                        <li><strong>Mensaje Personalizado:</strong> Se mostrará en la página de login durante el mantenimiento</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-refresh cada 30 segundos para mostrar cambios
+    setTimeout(function() {
+        location.reload();
+    }, 30000);
+});
+</script>
+{% endblock %}

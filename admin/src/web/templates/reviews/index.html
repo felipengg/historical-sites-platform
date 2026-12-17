@@ -1,0 +1,250 @@
+{% extends "layout.html" %}
+
+{% block title %}Moderación de Reseñas{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Moderación de Reseñas</h1>
+  </div>
+
+  <!-- Filtros -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <h5 class="card-title">Filtros</h5>
+      <form method="get" action="{{ url_for('reviews.index') }}">
+        <div class="row g-3">
+          <!-- Estado -->
+          <div class="col-md-3">
+            <label for="estado" class="form-label">Estado</label>
+            <select class="form-select" id="estado" name="estado">
+              <option value="">Todos</option>
+              <option value="Pendiente" {% if filters.estado == 'Pendiente' %}selected{% endif %}>Pendiente</option>
+              <option value="Aprobada" {% if filters.estado == 'Aprobada' %}selected{% endif %}>Aprobada</option>
+              <option value="Rechazada" {% if filters.estado == 'Rechazada' %}selected{% endif %}>Rechazada</option>
+            </select>
+          </div>
+
+          <!-- Sitio -->
+          <div class="col-md-3">
+            <label for="site_id" class="form-label">Sitio</label>
+            <select class="form-select" id="site_id" name="site_id">
+              <option value="">Todos los sitios</option>
+              {% for site in sites %}
+              <option value="{{ site.id }}" {% if filters.site_id == site.id %}selected{% endif %}>
+                {{ site.nombre }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Calificación mínima -->
+          <div class="col-md-2">
+            <label for="rating_min" class="form-label">Cal. Mínima</label>
+            <select class="form-select" id="rating_min" name="rating_min">
+              <option value="">-</option>
+              {% for i in range(1, 6) %}
+              <option value="{{ i }}" {% if filters.rating_min == i %}selected{% endif %}>{{ i }} ★</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Calificación máxima -->
+          <div class="col-md-2">
+            <label for="rating_max" class="form-label">Cal. Máxima</label>
+            <select class="form-select" id="rating_max" name="rating_max">
+              <option value="">-</option>
+              {% for i in range(1, 6) %}
+              <option value="{{ i }}" {% if filters.rating_max == i %}selected{% endif %}>{{ i }} ★</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Email de usuario -->
+          <div class="col-md-2">
+            <label for="usuario_email" class="form-label">Usuario (email)</label>
+            <input 
+              type="text" 
+              class="form-control" 
+              id="usuario_email" 
+              name="usuario_email" 
+              value="{{ filters.usuario_email or '' }}"
+              placeholder="Email..."
+            >
+          </div>
+
+          <!-- Fecha desde -->
+          <div class="col-md-3">
+            <label for="fecha_desde" class="form-label">Fecha desde</label>
+            <input 
+              type="date" 
+              class="form-control" 
+              id="fecha_desde" 
+              name="fecha_desde" 
+              value="{{ filters.fecha_desde or '' }}"
+            >
+          </div>
+
+          <!-- Fecha hasta -->
+          <div class="col-md-3">
+            <label for="fecha_hasta" class="form-label">Fecha hasta</label>
+            <input 
+              type="date" 
+              class="form-control" 
+              id="fecha_hasta" 
+              name="fecha_hasta" 
+              value="{{ filters.fecha_hasta or '' }}"
+            >
+          </div>
+
+          <!-- Ordenar por -->
+          <div class="col-md-3">
+            <label for="sort_by" class="form-label">Ordenar por</label>
+            <select class="form-select" id="sort_by" name="sort_by">
+              <option value="fecha_desc" {% if filters.sort_by == 'fecha_desc' %}selected{% endif %}>Fecha ↓</option>
+              <option value="fecha_asc" {% if filters.sort_by == 'fecha_asc' %}selected{% endif %}>Fecha ↑</option>
+              <option value="rating_desc" {% if filters.sort_by == 'rating_desc' %}selected{% endif %}>Calificación ↓</option>
+              <option value="rating_asc" {% if filters.sort_by == 'rating_asc' %}selected{% endif %}>Calificación ↑</option>
+            </select>
+          </div>
+
+          <!-- Botones -->
+          <div class="col-md-3 d-flex align-items-end gap-2">
+            <button type="submit" class="btn btn-primary">Filtrar</button>
+            <a href="{{ url_for('reviews.index') }}" class="btn btn-secondary">Limpiar</a>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tabla de reseñas -->
+  <div class="card">
+    <div class="card-body">
+      {% if reviews %}
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Sitio</th>
+              <th>Usuario</th>
+              <th>Calificación</th>
+              <th>Comentario</th>
+              <th>Estado</th>
+              <th>Fecha</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for review in reviews %}
+            <tr>
+              <td>{{ review.id }}</td>
+              <td>
+                {% if review.site %}
+                  <strong>{{ review.site.nombre }}</strong><br>
+                  <small class="text-muted">{{ review.site.ciudad }}, {{ review.site.provincia }}</small>
+                {% else %}
+                  <span class="text-muted">-</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if review.oauth_user %}
+                  {{ review.oauth_user.email }}<br>
+                  <small class="text-muted">{{ review.oauth_user.name or 'Sin nombre' }}</small>
+                {% else %}
+                  <span class="text-muted">Usuario anónimo</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge bg-warning text-dark">{{ review.rating }} ★</span>
+              </td>
+              <td>
+                <div style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                  {{ review.comment }}
+                </div>
+              </td>
+              <td>
+                {% if review.estado == 'Pendiente' %}
+                  <span class="badge bg-warning">{{ review.estado }}</span>
+                {% elif review.estado == 'Aprobada' %}
+                  <span class="badge bg-success">{{ review.estado }}</span>
+                {% elif review.estado == 'Rechazada' %}
+                  <span class="badge bg-danger">{{ review.estado }}</span>
+                {% endif %}
+              </td>
+              <td>
+                <small>{{ review.creado.strftime('%d/%m/%Y %H:%M') if review.creado else '-' }}</small>
+              </td>
+              <td>
+                <a href="{{ url_for('reviews.show', id=review.id) }}" class="btn btn-sm btn-info" title="Ver detalle">
+                  <i class="bi bi-eye"></i> Ver
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Paginación -->
+      {% if pagination.pages > 1 %}
+      <nav aria-label="Paginación de reseñas">
+        <ul class="pagination justify-content-center mt-3">
+          <!-- Anterior -->
+          <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+            {% set filter_params = dict(filters) %}
+            {% set _ = filter_params.pop('page', None) %}
+            <a class="page-link" href="{{ url_for('reviews.index', page=pagination.prev_num, **filter_params) }}">
+              Anterior
+            </a>
+          </li>
+
+          <!-- Páginas -->
+          {% for page_num in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+            {% if page_num %}
+              {% set filter_params = dict(filters) %}
+              {% set _ = filter_params.pop('page', None) %}
+              <li class="page-item {% if page_num == pagination.page %}active{% endif %}">
+                <a class="page-link" href="{{ url_for('reviews.index', page=page_num, **filter_params) }}">
+                  {{ page_num }}
+                </a>
+              </li>
+            {% else %}
+              <li class="page-item disabled">
+                <span class="page-link">...</span>
+              </li>
+            {% endif %}
+          {% endfor %}
+
+          <!-- Siguiente -->
+          <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+            {% set filter_params = dict(filters) %}
+            {% set _ = filter_params.pop('page', None) %}
+            <a class="page-link" href="{{ url_for('reviews.index', page=pagination.next_num, **filter_params) }}">
+              Siguiente
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <p class="text-center text-muted">
+        {% set end_item = pagination.page * pagination.per_page %}
+        {% if end_item > pagination.total %}
+          {% set end_item = pagination.total %}
+        {% endif %}
+        Mostrando {{ (pagination.page - 1) * pagination.per_page + 1 }} 
+        - {{ end_item }} 
+        de {{ pagination.total }} reseñas
+      </p>
+      {% endif %}
+
+      {% else %}
+      <div class="alert alert-info text-center">
+        No se encontraron reseñas con los filtros seleccionados.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

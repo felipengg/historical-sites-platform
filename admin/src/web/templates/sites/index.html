@@ -1,0 +1,278 @@
+{% extends "layout.html" %}
+{% block title %}Sitios Históricos{% endblock %}
+
+{% block content %}
+<h1 class="mb-3">Sitios Históricos</h1>
+
+<!-- Filtros / Búsqueda avanzada -->
+<form class="card card-body mb-3" method="get" action="{{ url_for('sites.index') }}">
+  <div class="row g-3">
+
+    <!-- Nombre -->
+    <div class="col-md-4">
+      <label class="form-label text-black">Nombre</label>
+      <input class="form-control" type="text" name="nombre" value="{{ request.args.get('nombre','') }}">
+    </div>
+
+    <!-- Ciudad -->
+    <div class="col-md-4">
+      <label class="form-label text-black">Ciudad</label>
+      <input class="form-control" type="text" name="ciudad" value="{{ request.args.get('ciudad','') }}">
+    </div>
+
+    <!-- Provincia -->
+    <div class="col-md-4">
+      <label class="form-label text-black">Provincia</label>
+      <input class="form-control" type="text" name="provincia" value="{{ request.args.get('provincia','') }}">
+    </div>
+
+    <!-- Categoría -->
+    <div class="col-md-4">
+      <label class="form-label text-black">Categoría</label>
+      <input class="form-control" type="text" name="categoria" value="{{ request.args.get('categoria','') }}">
+    </div>   
+
+
+    <!-- Estado de conservación -->
+    <div class="col-md-4">
+      <label class="form-label text-black">Estado de conservación</label>
+      <select class="form-select" name="estado">
+        <option value="">-- Todos --</option>
+        {% for opt in ['Bueno','Regular','Malo'] %}
+          <option value="{{ opt }}" {{ 'selected' if request.args.get('estado')==opt else '' }}>{{ opt }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Visible -->
+    <div class="col-md-4">
+      <label class="form-label text-black">Visible</label>
+      <select class="form-select" name="visible">
+        <option value="">-- Todos --</option>
+        <option value="1" {{ 'selected' if request.args.get('visible')=='1' else '' }}>Sí</option>
+        <option value="0" {{ 'selected' if request.args.get('visible')=='0' else '' }}>No</option>
+      </select>
+    </div>
+
+    <!-- Etiquetas -->
+    <div class="col-md-4">
+      <label class="form-label text-black">Etiquetas</label>
+
+      <div id="filter-available-tags" class="d-flex flex-wrap gap-2 mb-1">
+        {% for tag in etiquetas_lista %}
+          <button type="button"
+                  class="btn btn-sm btn-outline-secondary tag-btn {% if tag.id|string in request.args.getlist('etiquetas') %}active{% endif %}"
+                  data-id="{{ tag.id }}"
+                  aria-pressed="{{ 'true' if tag.id|string in request.args.getlist('etiquetas') else 'false' }}">
+            {{ tag.nombre }}
+          </button>
+        {% endfor %}
+      </div>
+
+      <div id="filter-hidden-etiquetas">
+        {% for val in request.args.getlist('etiquetas') %}
+          <input type="hidden" name="etiquetas" value="{{ val }}" data-tag-id="{{ val }}">
+        {% endfor %}
+      </div>
+
+      <small class="text-muted">Toca para seleccionar/deseleccionar. Los filtros se enviarán al presionar Buscar.</small>
+    </div>
+
+    
+
+    <!-- Botones -->
+    <div class="col-12 d-flex gap-2 mt-3">
+      <button class="btn btn-primary" type="submit">Buscar</button>
+      <button type="button" id="btn-limpiar" class="btn btn-secondary">Limpiar</button>
+
+      <div class="ms-auto d-flex gap-2">
+        {% if has_permission('site_export') %}
+          <a class="btn btn-success" href="{{ url_for('sites.export_csv', **request.args) }}">Exportar CSV</a>
+        {% endif %}
+        {% if has_permission('site_new') %}
+          <a class="btn btn-success" href="{{ url_for('sites.create') }}">Nuevo sitio</a>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</form>
+<!-- Listado -->
+<div class="table-responsive">
+<table class="table table-striped align-middle">
+  <thead>
+    <tr>
+      <th>Portada</th>
+      <th>Nombre</th>
+      <th>Ciudad</th>
+      <th>Prov.</th>
+      <th>Lat</th>
+      <th>Lng</th>
+      <th>Estado</th>
+      <th>Categoría</th>
+      {% if has_permission('site_view_history') or has_permission('site_update') or has_permission('site_destroy') %}  
+        <th>Etiquetas</th>
+        <th>Visible</th>
+        <th>Acciones</th>
+      {% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for s in items %}
+      <tr>
+        <td>
+          {% if s.portada_url %}
+            <img src="{{ s.portada_url }}"
+                alt="Portada de {{ s.nombre }}"
+                class="img-thumbnail"
+                style="width: 60px; height: 60px; object-fit: cover;">
+          {% else %}
+            <span class="text-muted">—</span>
+          {% endif %}
+        </td>
+        <td>{{ s.nombre }}</td>
+        <td>{{ s.ciudad }}</td>
+        <td>{{ s.provincia }}</td>
+        <td>{{ '%.5f'|format(s.latitud) }}</td>
+        <td>{{ '%.5f'|format(s.longitud) }}</td>
+        <td>{{ s.estado_conservacion }}</td>
+        <td>{{ s.categoria }}</td>
+        
+        {% if has_permission('site_view_history') or has_permission('site_update') or has_permission('site_destroy') %}
+          <td> {% for e in s.etiquetas%} <span class="badge bg-secondary rounded-pill me-1 mb-1">{{ e.nombre }}</span> {% endfor %} </td>
+          <td>{{ 'Sí' if s.visible else 'No' }}</td>
+          <td class="align-middle">
+          <div class="d-flex gap-2 align-items-center">
+            {% if has_permission('site_view_history') %}
+              <a class="btn btn-sm btn-outline-primary" href="{{ url_for('sites.historial', site_id=s.id) }}">Historial</a>
+            {% endif %}
+            {% if has_permission('site_update') %}
+              <a class="btn btn-sm btn-outline-primary" href="{{ url_for('sites.edit', site_id=s.id) }}">Editar</a>
+            {% endif %}
+            {% if has_permission('site_destroy') %}
+              <form method="post" action="{{ url_for('sites.delete', site_id=s.id) }}" onsubmit="return confirm('¿Eliminar sitio?');" class="d-inline">
+                <button class="btn btn-sm btn-outline-danger" type="submit">Eliminar</button>
+              </form>
+            {% endif %}
+          </div>
+          </td>
+        {% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="10" class="text-center text-muted">Sin resultados</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<!-- Paginación -->
+<nav aria-label="Paginación">
+  <ul class="pagination">
+    {% if pagination.has_prev %}
+      <li class="page-item">
+        <a class="page-link" href="{{ url_for('sites.index',
+          page=pagination.prev_num,
+          nombre=request.args.get('nombre'),
+          ciudad=request.args.get('ciudad'),
+          provincia=request.args.get('provincia'),
+          etiquetas=request.args.get('etiquetas'),
+          estado=request.args.get('estado'),
+          visible=request.args.get('visible')
+        ) }}">&laquo; Anterior</a>
+      </li>
+    {% else %}
+      <li class="page-item disabled"><span class="page-link">&laquo; Anterior</span></li>
+    {% endif %}
+
+    {% for p in pagination.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+      {% if p %}
+        {% if p == pagination.page %}
+          <li class="page-item active"><span class="page-link">{{ p }}</span></li>
+        {% else %}
+          <li class="page-item">
+            <a class="page-link" href="{{ url_for('sites.index',
+              page=p,
+              nombre=request.args.get('nombre'),
+              ciudad=request.args.get('ciudad'),
+              provincia=request.args.get('provincia'),
+              etiquetas=request.args.get('etiquetas'),
+              estado=request.args.get('estado'),
+              visible=request.args.get('visible')
+            ) }}">{{ p }}</a>
+          </li>
+        {% endif %}
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+    {% endfor %}
+
+    {% if pagination.has_next %}
+      <li class="page-item">
+        <a class="page-link" href="{{ url_for('sites.index',
+          page=pagination.next_num,
+          nombre=request.args.get('nombre'),
+          ciudad=request.args.get('ciudad'),
+          provincia=request.args.get('provincia'),
+          etiquetas=request.args.get('etiquetas'),
+          estado=request.args.get('estado'),
+          visible=request.args.get('visible')
+        ) }}">Siguiente &raquo;</a>
+      </li>
+    {% else %}
+      <li class="page-item disabled"><span class="page-link">Siguiente &raquo;</span></li>
+    {% endif %}
+  </ul>
+</nav>
+<script>
+document.getElementById('btn-limpiar').addEventListener('click', () => {
+  window.location.href = window.location.pathname;
+});
+</script>
+
+<script>
+(function(){
+  const available = document.getElementById('filter-available-tags');
+  const hiddenContainer = document.getElementById('filter-hidden-etiquetas');
+  if (!available || !hiddenContainer) return;
+
+  function findHidden(id){ return hiddenContainer.querySelector(`input[data-tag-id="${id}"]`); }
+  function createHidden(id){
+    const inp = document.createElement('input');
+    inp.type = 'hidden';
+    inp.name = 'etiquetas';
+    inp.value = id;
+    inp.dataset.tagId = id;
+    return inp;
+  }
+
+  available.addEventListener('click', (e) => {
+    const btn = e.target.closest('.tag-btn');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const existing = findHidden(id);
+    if (existing) {
+      existing.remove();
+      btn.classList.remove('active');
+      btn.setAttribute('aria-pressed', 'false');
+    } else {
+      hiddenContainer.appendChild(createHidden(id));
+      btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
+    }
+  });
+
+  // sync initial state on load (in case server pre-selected)
+  document.querySelectorAll('#filter-available-tags .tag-btn').forEach(btn => {
+    const id = btn.dataset.id;
+    if (findHidden(id)) {
+      btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
+    } else {
+      btn.classList.remove('active');
+      btn.setAttribute('aria-pressed', 'false');
+    }
+  });
+})();
+</script>
+
+{% endblock %}

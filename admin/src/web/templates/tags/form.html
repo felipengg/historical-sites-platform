@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<h1>{% if tag %}Editar Tag{% else %}Crear Tag{% endif %}</h1>
+
+<form method="post" style="display:flex; flex-direction:column; gap:1rem; max-width:400px;">
+  <label for="nombre">Nombre:</label>
+  <input type="text" id="nombre" name="nombre"
+         value="{{ tag.nombre if tag else '' }}" required
+         style="padding:0.5rem; font-size:1rem;">
+
+  <div style="display:flex; gap:1rem; align-items:center;">
+    <button type="submit" style="padding:0.5rem 1rem; font-size:1rem;">
+      {% if tag %}Actualizar{% else %}Guardar{% endif %}
+    </button>
+    <a href="{{ url_for('tags.index') }}">
+      <button type="button" style="padding:0.5rem 1rem; font-size:1rem;">
+        Volver
+      </button>
+    </a>
+  </div>
+</form>
+{% endblock %}
+
+

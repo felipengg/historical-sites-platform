@@ -1,0 +1,37 @@
+@import './base.css';
+@import 'leaflet/dist/leaflet.css';
+
+/* Reset de estilos base para mobile-first */
+#app {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font-weight: normal;
+}
+
+a,
+.green {
+  text-decoration: none;
+  color: hsla(160, 100%, 37%, 1);
+  transition: 0.4s;
+  padding: 3px;
+}
+
+@media (hover: hover) {
+  a:hover {
+    background-color: hsla(160, 100%, 37%, 0.2);
+  }
+}
+
+/* Mostrar el botón solo en mobile */
+.mobile-filters-btn {
+  display: block;
+}
+
+/* Ocultar en desktop (≥ 768px) */
+@media (min-width: 680px) {
+  .mobile-filters-btn {
+    display: none !important;
+  }
+}
+

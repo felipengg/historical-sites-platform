@@ -1,0 +1,296 @@
+{% extends "layout.html" %}
+
+{% block title %}Detalle de Reseña #{{ review.id }}{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Detalle de Reseña #{{ review.id }}</h1>
+    <a href="{{ url_for('reviews.index') }}" class="btn btn-secondary">
+      ← Volver al listado
+    </a>
+  </div>
+
+  <div class="row">
+    <!-- Información principal -->
+    <div class="col-md-8">
+      <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h5 class="mb-0">Información de la Reseña</h5>
+          {% if review.estado == 'Pendiente' %}
+            <span class="badge bg-warning text-dark fs-6">{{ review.estado }}</span>
+          {% elif review.estado == 'Aprobada' %}
+            <span class="badge bg-success fs-6">{{ review.estado }}</span>
+          {% elif review.estado == 'Rechazada' %}
+            <span class="badge bg-danger fs-6">{{ review.estado }}</span>
+          {% endif %}
+        </div>
+        <div class="card-body">
+          <!-- Sitio -->
+          <div class="mb-3">
+            <h6 class="text-muted">Sitio Histórico</h6>
+            {% if review.site %}
+              <p class="mb-1"><strong>{{ review.site.nombre }}</strong></p>
+              <p class="text-muted mb-0">
+                <small>{{ review.site.ciudad }}, {{ review.site.provincia }}</small>
+              </p>
+            {% else %}
+              <p class="text-muted">Sitio no disponible</p>
+            {% endif %}
+          </div>
+
+          <hr>
+
+          <!-- Usuario -->
+          <div class="mb-3">
+            <h6 class="text-muted">Usuario</h6>
+            {% if review.oauth_user %}
+              <p class="mb-1"><strong>{{ review.oauth_user.name or 'Sin nombre' }}</strong></p>
+              <p class="text-muted mb-0">
+                <small>{{ review.oauth_user.email }}</small>
+              </p>
+            {% else %}
+              <p class="text-muted">Usuario anónimo</p>
+            {% endif %}
+          </div>
+
+          <hr>
+
+          <!-- Calificación -->
+          <div class="mb-3">
+            <h6 class="text-muted">Calificación</h6>
+            <p class="mb-0">
+              <span class="badge bg-warning text-dark fs-5">
+                {{ review.rating }} ★
+              </span>
+            </p>
+          </div>
+
+          <hr>
+
+          <!-- Comentario -->
+          <div class="mb-3">
+            <h6 class="text-muted">Comentario</h6>
+            <p class="mb-0" style="white-space: pre-wrap;">{{ review.comment }}</p>
+          </div>
+
+          <hr>
+
+          <!-- Fecha de creación -->
+          <div class="mb-3">
+            <h6 class="text-muted">Fecha de Creación</h6>
+            <p class="mb-0">
+              {{ review.creado.strftime('%d de %B de %Y a las %H:%M') if review.creado else '-' }}
+            </p>
+          </div>
+
+          {% if review.estado != 'Pendiente' %}
+          <hr>
+
+          <!-- Información de moderación -->
+          <div class="mb-3">
+            <h6 class="text-muted">Información de Moderación</h6>
+            {% if review.moderador %}
+              <p class="mb-1">
+                <strong>Moderado por:</strong> 
+                {{ review.moderador.nombre }} {{ review.moderador.apellido }} 
+                ({{ review.moderador.email }})
+              </p>
+            {% endif %}
+            {% if review.fecha_moderacion %}
+              <p class="mb-1">
+                <strong>Fecha de moderación:</strong> 
+                {{ review.fecha_moderacion.strftime('%d de %B de %Y a las %H:%M') }}
+              </p>
+            {% endif %}
+            {% if review.motivo_rechazo and review.estado == 'Rechazada' %}
+              <div class="alert alert-danger mt-2">
+                <strong>Motivo de rechazo:</strong><br>
+                {{ review.motivo_rechazo }}
+              </div>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Acciones -->
+    <div class="col-md-4">
+      <div class="card">
+        <div class="card-header">
+          <h5 class="mb-0">Acciones</h5>
+        </div>
+        <div class="card-body">
+          {% if review.estado == 'Pendiente' or review.estado == 'Rechazada' %}
+          <!-- Aprobar -->
+          <button 
+            type="button" 
+            class="btn btn-success w-100 mb-3"
+            data-bs-toggle="modal" 
+            data-bs-target="#modalAprobar"
+          >
+            <i class="bi bi-check-circle"></i> Aprobar Reseña
+          </button>
+          {% endif %}
+
+          {% if review.estado == 'Pendiente' or review.estado == 'Aprobada' %}
+          <!-- Rechazar -->
+          <button 
+            type="button" 
+            class="btn btn-warning w-100 mb-3" 
+            data-bs-toggle="modal" 
+            data-bs-target="#modalRechazar"
+          >
+            <i class="bi bi-x-circle"></i> Rechazar Reseña
+          </button>
+          {% endif %}
+
+          <!-- Eliminar -->
+          <button 
+            type="button" 
+            class="btn btn-danger w-100"
+            data-bs-toggle="modal" 
+            data-bs-target="#modalEliminar"
+          >
+            <i class="bi bi-trash"></i> Eliminar Reseña
+          </button>
+
+          <hr class="my-3">
+
+          <!-- Info adicional -->
+          <div class="small text-muted">
+            <p class="mb-2">
+              <strong>ID:</strong> {{ review.id }}
+            </p>
+            <p class="mb-0">
+              <strong>Última actualización:</strong><br>
+              {{ review.actualizado.strftime('%d/%m/%Y %H:%M') if review.actualizado else '-' }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal para aprobar -->
+<div class="modal fade" id="modalAprobar" tabindex="-1" aria-labelledby="modalAprobarLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('reviews.approve', id=review.id) }}">
+        <div class="modal-header bg-success text-white">
+          <h5 class="modal-title" id="modalAprobarLabel">Aprobar Reseña</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-success">
+            <i class="bi bi-check-circle"></i>
+            Esta acción marcará la reseña como aprobada y será visible en el portal público.
+          </div>
+
+          <p class="mb-3">
+            <strong>¿Está seguro que desea aprobar esta reseña?</strong>
+          </p>
+
+          <div class="card bg-light">
+            <div class="card-body">
+              <p class="mb-2"><strong>Sitio:</strong> {{ review.site.nombre if review.site else '-' }}</p>
+              <p class="mb-2"><strong>Usuario:</strong> {{ review.oauth_user.email if review.oauth_user else 'Usuario anónimo' }}</p>
+              <p class="mb-2"><strong>Calificación:</strong> {{ review.rating }} ★</p>
+              <p class="mb-0"><strong>Comentario:</strong><br>{{ review.comment[:100] }}{% if review.comment|length > 100 %}...{% endif %}</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-success">
+            <i class="bi bi-check-circle"></i> Aprobar Reseña
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal para rechazar -->
+<div class="modal fade" id="modalRechazar" tabindex="-1" aria-labelledby="modalRechazarLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('reviews.reject', id=review.id) }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalRechazarLabel">Rechazar Reseña</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle"></i>
+            Esta acción marcará la reseña como rechazada y no será visible en el portal público.
+          </div>
+
+          <div class="mb-3">
+            <label for="motivo" class="form-label">
+              Motivo del rechazo <span class="text-danger">*</span>
+            </label>
+            <textarea 
+              class="form-control" 
+              id="motivo" 
+              name="motivo" 
+              rows="4" 
+              maxlength="200"
+              required
+              placeholder="Explique brevemente por qué se rechaza esta reseña (máx. 200 caracteres)"
+            ></textarea>
+            <div class="form-text">
+              El motivo es obligatorio para fines de auditoría (máximo 200 caracteres).
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-warning">Rechazar Reseña</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal para eliminar -->
+<div class="modal fade" id="modalEliminar" tabindex="-1" aria-labelledby="modalEliminarLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('reviews.delete', id=review.id) }}">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title" id="modalEliminarLabel">Eliminar Reseña</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-danger">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <strong>⚠️ ADVERTENCIA:</strong> Esta acción eliminará permanentemente la reseña de la base de datos y no se puede deshacer.
+          </div>
+
+          <p class="mb-3">
+            <strong>¿Está completamente seguro que desea eliminar esta reseña?</strong>
+          </p>
+
+          <div class="card bg-light">
+            <div class="card-body">
+              <p class="mb-2"><strong>ID:</strong> {{ review.id }}</p>
+              <p class="mb-2"><strong>Sitio:</strong> {{ review.site.nombre if review.site else '-' }}</p>
+              <p class="mb-2"><strong>Usuario:</strong> {{ review.oauth_user.email if review.oauth_user else 'Usuario anónimo' }}</p>
+              <p class="mb-0"><strong>Fecha:</strong> {{ review.creado.strftime('%d/%m/%Y %H:%M') if review.creado else '-' }}</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-danger">
+            <i class="bi bi-trash"></i> Eliminar Permanentemente
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

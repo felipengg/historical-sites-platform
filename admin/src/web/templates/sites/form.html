@@ -1,0 +1,487 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ 'Editar' if mode=='edit' else 'Crear' }} sitio{% endblock %}
+
+{% block content %}
+<h1 class="mb-3">{{ 'Editar' if mode=='edit' else 'Crear' }} sitio histórico</h1>
+
+
+<form class="card card-body" method="post" enctype="multipart/form-data" novalidate>
+  <p class="text-muted mb-3">
+    <em>Los campos marcados con * son obligatorios.</em>
+  </p>
+  <div class="row g-3">
+    <div id="alerta-campos" class="alert alert-danger d-none" role="alert"></div>
+
+    <div class="col-md-6">
+      
+      <label class="form-label text-black">Nombre *</label>
+      <input class="form-control" type="text" name="nombre" required
+             pattern=".*\S.*" title="No puede estar vacío ni solo espacios"
+             value="{{ site.nombre if site else '' }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label text-black">Ciudad *</label>
+      <input class="form-control" type="text" name="ciudad" required
+             pattern=".*\S.*" title="No puede estar vacío ni solo espacios"
+             value="{{ site.ciudad if site else '' }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label text-black">Provincia *</label>
+      <input class="form-control" type="text" name="provincia" required
+             pattern=".*\S.*" title="No puede estar vacío ni solo espacios"
+             value="{{ site.provincia if site else '' }}">
+    </div>
+
+    <div class="col-12">
+      <label class="form-label text-black">Descripción breve *</label>
+      <input class="form-control" type="text" name="descripcion_breve" required
+             pattern=".*\S.*" title="No puede estar vacío ni solo espacios"
+             value="{{ site.descripcion_breve if site else '' }}">
+    </div>
+    <div class="col-12">
+      <label class="form-label text-black">Descripción completa *</label>
+      <textarea class="form-control" name="descripcion_completa" rows="5" required 
+                oninput="this.setCustomValidity(this.value.trim() ? '' : 'No puede estar vacío ni solo espacios')"
+                oninvalid="this.setCustomValidity('No puede estar vacío ni solo espacios')"
+                title="No puede estar vacío ni solo espacios">{{ site.descripcion_completa if site else '' }}</textarea>
+    </div>
+
+    
+
+    <div class="col-md-3">
+      <label class="form-label text-black">Estado de conservación *</label>
+      <select class="form-select" name="estado_conservacion" required>
+        {% set current_estado = site.estado_conservacion if site else request.form.get('estado_conservacion') %}
+        {% for opt in ['Bueno','Regular','Malo'] %}
+          <option value="{{ opt }}" {{ 'selected' if current_estado==opt else '' }}>{{ opt }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-3">
+      <label class="form-label text-black">Categoría *</label>
+      <input class="form-control" type="text" name="categoria" required
+             pattern=".*\S.*" title="No puede estar vacío ni solo espacios"
+             value="{{ site.categoria if site else '' }}" placeholder="Arquitectura, Infraestructura, etc.">
+    </div>
+
+    <div class="col-md-3">
+      <label class="form-label text-black">Año de inauguración *</label>
+      <input class="form-control" type="number" name="anio_inauguracion" min="1" max="9999" required
+             pattern=".*\S.*" title="No puede estar vacío ni solo espacios"
+             value="{{ site.anio_inauguracion if site and site.anio_inauguracion else '' }}">
+    </div>
+
+  <div class="col-12">
+    <label class="form-label text-black">Etiquetas</label>
+
+    <div id="available-tags" class="d-flex flex-wrap gap-2 mb-1">
+      {% for tag in all_tags %}
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary tag-btn {% if site and tag in site.etiquetas %}active{% endif %}"
+                data-id="{{ tag.id }}"
+                aria-pressed="{{ 'true' if site and tag in site.etiquetas else 'false' }}">
+          {{ tag.nombre }}
+        </button>
+      {% endfor %}
+    </div>
+
+    <div id="hidden-etiquetas">
+      {% if site %}
+        {% for tag in site.etiquetas %}
+          <input type="hidden" name="etiquetas" value="{{ tag.id }}" data-tag-id="{{ tag.id }}">
+        {% endfor %}
+      {% endif %}
+    </div>
+
+    <small class="text-muted">Toca para seleccionar/deseleccionar.</small>
+  </div>
+
+
+    <div class="col-md-3 form-check mt-4">
+      <input class="form-check-input" type="checkbox" id="visible" name="visible"
+             {{ 'checked' if site and site.visible else '' }}>
+      <label class="form-check-label text-black" for="visible">Visible</label>
+    </div>
+
+    <!-- Mapa -->
+    <div class="col-12">
+      <label class="form-label text-black">Ubicación geográfica *</label>
+      <div id="map" style="height: 360px; border-radius: 8px; border: 1px solid #ddd;"></div>
+      <div class="row g-2 mt-2">
+        <div class="col-md-3">
+          <input class="form-control" type="hidden" step="any" name="latitud" id="latitud" required
+                 value="{{ site.latitud if site else '' }}">
+        </div>
+        <div class="col-md-3">
+          <input class="form-control" type="hidden" step="any" name="longitud" id="longitud" required
+                 value="{{ site.longitud if site else '' }}">
+        </div>
+      </div>
+    </div>
+
+
+    
+
+    <div class="col-12">
+      <label class="form-label text-black">Galería de imágenes</label>
+      <small class="text-muted d-block mb-2">
+        Podés cargar hasta 10 imágenes. Cada imagen debe tener un título/alt.
+      </small>
+
+      {# --- IMÁGENES EXISTENTES (edit) --- #}
+      {% if mode == 'edit' and site and site.imagenes %}
+        <div class="mb-3">
+          <p class="fw-bold text-black mb-2">Imágenes actuales</p>
+
+          {% for img in site.imagenes|sort(attribute='orden') %}
+            <div class="border rounded p-3 mb-3">
+              <div class="mb-2 d-flex align-items-center gap-3">
+                {% if img.image_path %}
+                  <img src="{{ get_presigned_url(img.image_path) }}"
+                      alt="{{ img.titulo }}"
+                      style="max-height: 100px; border-radius: 4px;">
+                {% endif %}
+
+                <div>
+                  <div class="form-check mb-1">
+                    <input class="form-check-input" type="radio" name="galeria_portada"
+                          value="{{ img.id }}"
+                          id="portada_{{ img.id }}"
+                          {% if img.es_portada %}checked{% endif %}>
+                    <label class="form-check-label text-black" for="portada_{{ img.id }}">
+                      Usar como portada
+                    </label>
+                  </div>
+
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox"
+                          name="galeria_eliminar"
+                          value="{{ img.id }}"
+                          id="eliminar_{{ img.id }}">
+                    <label class="form-check-label text-danger" for="eliminar_{{ img.id }}">
+                      Eliminar imagen
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <input type="hidden" name="galeria_existente_id" value="{{ img.id }}">
+
+              <div class="mb-2">
+                <label class="form-label text-black">Título / alt *</label>
+                <input class="form-control" type="text"
+                      name="galeria_existente_titulo"
+                      value="{{ img.titulo }}"
+                      required>
+              </div>
+
+              <div class="mb-2">
+                <label class="form-label text-black">Descripción corta (opcional)</label>
+                <input class="form-control" type="text"
+                      name="galeria_existente_descripcion"
+                      value="{{ img.descripcion or '' }}">
+              </div>
+
+              <div class="mb-2">
+                <label class="form-label text-black">Orden</label>
+                <input class="form-control" type="number"
+                      name="galeria_existente_orden"
+                      value="{{ img.orden }}"
+                      min="1" max="100">
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {# --- NUEVAS IMÁGENES (slots dinámicos) --- #}
+
+      {# cuántas imágenes ya tiene el sitio #}
+      {% if mode == 'edit' and site and site.imagenes %}
+        {% set existentes = site.imagenes|length %}
+      {% else %}
+        {% set existentes = 0 %}
+      {% endif %}
+
+      <div id="galeria-nuevas-wrapper"
+          data-existing="{{ existentes }}"
+          data-max="10">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <p class="fw-bold text-black mb-0">Agregar nuevas imágenes</p>
+          <small class="text-muted">
+            Usadas: <span id="galeria-contador">{{ existentes }}</span>/10
+          </small>
+        </div>
+
+        <div id="galeria-nuevas"></div>
+
+        <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="btn-add-galeria">
+          + Agregar imagen
+        </button>
+
+        <div class="text-danger small mt-1 d-none" id="galeria-error-max">
+          Ya alcanzaste el máximo de 10 imágenes para este sitio.
+        </div>
+      </div>
+
+      {# TEMPLATE oculto para clonar con JS #}
+      <template id="tpl-galeria-item">
+        <div class="border rounded p-3 mb-3 galeria-item">
+          <div class="mb-2">
+            <label class="form-label text-black">Archivo de imagen</label>
+            <input class="form-control" type="file" name="galeria_archivo" accept="image/*">
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label text-black">Título / alt *</label>
+            <input class="form-control" type="text" name="galeria_titulo"
+                  placeholder="Ej: Fachada principal del teatro">
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label text-black">Descripción corta (opcional)</label>
+            <input class="form-control" type="text" name="galeria_descripcion"
+                  placeholder="Ej: Vista nocturna iluminada.">
+          </div>
+
+          <div class="row">
+            <div class="col-md-6">
+              <label class="form-label text-black">Orden</label>
+              <input class="form-control" type="number" name="galeria_orden" min="1" max="100">
+            </div>
+
+            <div class="col-md-6 d-flex align-items-end">
+              <div class="form-check">
+                <input class="form-check-input galeria-portada-radio" type="radio"
+                        name="galeria_portada"
+                        value="">
+                <label class="form-check-label text-black">
+                  Usar como portada
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+
+
+    <div class="col-12 d-flex gap-2 mt-2">
+      <button type="submit" class="btn btn-primary">Guardar</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('sites.index') }}">Cancelar</a>
+    </div>
+  </div>
+</form>
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<script>
+(function(){
+  // Punto inicial: si edita usa coords guardadas; si no, punto por defecto (Obelisco BsAs)
+  const lat0 = {{ site.latitud if site else -34.6037 }};
+  const lng0 = {{ site.longitud if site else -58.3816 }};
+
+  const map = L.map('map').setView([lat0, lng0], {{ 15 if site else 12 }});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+
+  const marker = L.marker([lat0, lng0], {draggable: true}).addTo(map);
+  const latInput = document.getElementById('latitud');
+  const lngInput = document.getElementById('longitud');
+
+  function syncInputs(latlng){
+    latInput.value = latlng.lat.toFixed(6);
+    lngInput.value = latlng.lng.toFixed(6);
+  }
+  marker.on('dragend', e => syncInputs(marker.getLatLng()));
+  map.on('click', e => { marker.setLatLng(e.latlng); syncInputs(e.latlng); });
+
+  // Si editás y hay valores, asegurá inputs
+  syncInputs(marker.getLatLng());
+
+  
+})();
+</script>
+
+<script>
+(() => {
+  const available = document.getElementById('available-tags');
+  const hiddenContainer = document.getElementById('hidden-etiquetas');
+
+  function findHidden(id){ return hiddenContainer.querySelector(`input[data-tag-id="${id}"]`); }
+  function createHidden(id){
+    const inp = document.createElement('input');
+    inp.type = 'hidden';
+    inp.name = 'etiquetas';
+    inp.value = id;
+    inp.dataset.tagId = id;
+    return inp;
+  }
+
+  available.addEventListener('click', (e) => {
+    const btn = e.target.closest('.tag-btn');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const existing = findHidden(id);
+    if (existing) {
+      existing.remove();
+      btn.classList.remove('active');
+      btn.setAttribute('aria-pressed', 'false');
+    } else {
+      hiddenContainer.appendChild(createHidden(id));
+      btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
+    }
+  });
+
+  document.querySelectorAll('#available-tags .tag-btn').forEach(btn => {
+    const id = btn.dataset.id;
+    if (findHidden(id)) {
+      btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
+    } else {
+      btn.classList.remove('active');
+      btn.setAttribute('aria-pressed', 'false');
+    }
+  });
+})();
+</script>
+<script>
+(() => {
+  const form = document.querySelector('form.card');
+
+  function fieldLabel(input){
+    // Busca el label visible dentro del mismo "bloque" de grid
+    const block = input.closest('.col-12, .col-md-6, .col-md-3, .form-check');
+    let label = block ? block.querySelector('label.form-label, label.form-check-label') : null;
+
+    // Caso especial lat/lng (ocultos): mostramos "Ubicación geográfica"
+    if (!label && (input.name === 'latitud' || input.name === 'longitud')) {
+      label = document.querySelector('label.form-label:textMatches(Ubicación geográfica *)');
+    }
+
+    // Fallback: usa el atributo name
+    const text = (label ? label.textContent : input.name || 'Campo').trim();
+    return text.replace(/\s*\*+\s*$/, ''); // quita asterisco si lo hubiera
+  }
+
+  (function addTextMatchesSelector(){
+    if (CSS && CSS.registerProperty) return; 
+  })();
+
+  // Helper que decide si está "vacío" según tipo
+  function isEmpty(input){
+    if (input.type === 'checkbox' || input.type === 'radio') {
+      return !input.checked;
+    }
+    return (input.value == null || input.value.trim() === '');
+  }
+
+  form.addEventListener('submit', (e) => {
+    const requiredFields = form.querySelectorAll('[required]');
+    const faltantes = [];
+
+    requiredFields.forEach(el => el.classList.remove('is-invalid'));
+
+    requiredFields.forEach(input => {
+      if (isEmpty(input)) {
+        faltantes.push(fieldLabel(input));
+        input.classList.add('is-invalid');
+      }
+    });
+
+    
+    if (faltantes.length > 0) {
+      e.preventDefault();
+      const lista = faltantes.map(txt => `• ${txt}`).join('<br>');
+      const alerta = document.getElementById('alerta-campos');
+      alerta.innerHTML = `<strong>Falta completar:</strong><br>${lista}`;
+      alerta.classList.remove('d-none');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+  });
+})();
+</script>
+
+<script>
+  const MODE = "{{ mode }}";  // "create" o "edit"
+  document.addEventListener("DOMContentLoaded", function () {
+  const wrapper = document.getElementById("galeria-nuevas-wrapper");
+  if (!wrapper) return;
+
+  const maxTotal = parseInt(wrapper.dataset.max || "10", 10);
+  let existentes = parseInt(wrapper.dataset.existing || "0", 10);
+  let nuevas = 0;  // cantidad de slots agregados en este submit
+
+  const contSpan = document.getElementById("galeria-contador");
+  const btnAdd = document.getElementById("btn-add-galeria");
+  const contenedor = document.getElementById("galeria-nuevas");
+  const tpl = document.getElementById("tpl-galeria-item");
+  const errorMax = document.getElementById("galeria-error-max");
+
+  function updateContador() {
+    const total = existentes + nuevas;
+    if (contSpan) contSpan.textContent = total;
+    if (errorMax) {
+      if (total >= maxTotal) {
+        errorMax.classList.remove("d-none");
+      } else {
+        errorMax.classList.add("d-none");
+      }
+    }
+    if (btnAdd) {
+      btnAdd.disabled = (total >= maxTotal);
+    }
+  }
+
+  function addSlot() {
+    const total = existentes + nuevas;
+    if (total >= maxTotal) {
+      updateContador();
+      return;
+    }
+
+    const node = tpl.content.cloneNode(true);
+    const item = node.querySelector(".galeria-item");
+
+    // Sólo en create: asignamos índice a la portada por posición
+    const portadaRadio = item ? item.querySelector(".galeria-portada-radio") : null;
+    if (portadaRadio) {
+      // índice basado en total actual (0..9)
+      const idxNueva = nuevas;
+      if (MODE === "create") {
+            // Alta de sitio: usar índice simple
+            portadaRadio.value = String(idxNueva);
+        } else {
+            // Edición: usar formato new-idx
+            portadaRadio.value = `new-${idxNueva}`;
+        }
+    }
+
+    contenedor.appendChild(node);
+    nuevas += 1;
+    updateContador();
+  }
+
+  if (btnAdd) {
+    btnAdd.addEventListener("click", addSlot);
+  }
+
+  // En create, si querés que ya aparezca 1 slot por defecto:
+  // if ({{ 'true' if mode == 'create' else 'false' }}) {
+  //   addSlot();
+  // }
+
+  updateContador();
+});
+</script>
+
+{% endblock %}

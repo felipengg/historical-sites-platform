@@ -1,0 +1,401 @@
+{% extends "layout.html" %}
+
+{% block title %}Feature Flags{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+  <div class="row">
+    <div class="col-12">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h1>Feature Flags</h1>
+          <p class="text-white">Gestiona las características activadas en la aplicación</p>
+        </div>
+      </div>
+      
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+      
+      <div class="table-responsive">
+        <table class="table table-striped table-hover">
+          <thead class="table-dark">
+            <tr>
+              <th>Nombre</th>
+              <th>Estado</th>
+              <th>Activar/Desactivar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if flags %}
+              {% for flag in flags %}
+              <tr id="flag-row-{{ flag.id }}">
+                <td>
+                  <strong>{{ flag.nombre }}</strong>
+                </td>
+                <td>
+                  <span class="badge bg-{{ 'success' if flag.esta_activa else 'secondary' }}" id="status-badge-{{ flag.id }}">
+                    {{ 'Activo' if flag.esta_activa else 'Inactivo' }}
+                  </span>
+                </td>
+                <td>
+                  <!-- Toggle Switch igual al de usuarios -->
+                  <label class="switch">
+                    <input 
+                      type="checkbox" 
+                      class="flag-toggle"
+                      data-flag-id="{{ flag.id }}"
+                      data-flag-name="{{ flag.nombre }}"
+                      {{ 'checked' if flag.esta_activa else '' }}
+                    >
+                    <span class="slider"></span>
+                  </label>
+                </td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="3" class="text-center py-4">
+                  <em>No hay feature flags configuradas</em>
+                </td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal de Confirmación para Feature Flags -->
+<div class="modal fade" id="flagConfirmModal" tabindex="-1" aria-labelledby="flagConfirmModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="flagConfirmModalLabel">
+          <i class="fas fa-flag"></i> <span id="modalFlagName">Feature Flag</span>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="flagActivateForm">
+          <p><strong id="activateQuestion">¿Está seguro que desea activar esta flag?</strong></p>
+          <p class="text-muted" id="activateDescription">Esta acción puede afectar el comportamiento de la aplicación.</p>
+          <div class="mb-3" id="messageContainer" style="display: none;">
+            <label for="flagMessage" class="form-label">Mensaje para los usuarios: (100 caracteres máximo)</label>
+            <textarea class="form-control" id="flagMessage" rows="3" maxlength="100"
+                      placeholder="Ej: Estamos realizando mantenimiento programado. Volveremos pronto."></textarea>
+          </div>
+        </div>
+        <div id="flagDeactivateForm" style="display: none;">
+          <p><strong id="deactivateQuestion">¿Está seguro que desea desactivar esta flag?</strong></p>
+          <p class="text-muted" id="deactivateDescription">Esta acción puede afectar el comportamiento de la aplicación.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="confirmFlagBtn">
+          <i class="fas fa-check"></i> Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- JavaScript para manejar los toggles -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const toggleSwitches = document.querySelectorAll('.flag-toggle');
+    const flagConfirmModal = new bootstrap.Modal(document.getElementById('flagConfirmModal'));
+    let currentToggle = null;
+    let modalConfirmed = false; // Declarar al inicio
+    
+    toggleSwitches.forEach(toggle => {
+        toggle.addEventListener('change', function(e) {
+            e.preventDefault();
+            const flagId = this.dataset.flagId;
+            const flagName = this.dataset.flagName;
+            const newState = this.checked;
+            
+            // Guardar referencia al toggle actual
+            currentToggle = this;
+            
+            // Mostrar modal de confirmación para todas las flags
+            showFlagModal(flagName, newState);
+        });
+    });
+    
+    // Configurar modal de confirmación
+    document.getElementById('confirmFlagBtn').addEventListener('click', function() {
+        if (!currentToggle) return;
+        
+        const flagName = currentToggle.dataset.flagName;
+        const isActivating = currentToggle.checked;
+        const mensaje = document.getElementById('flagMessage').value.trim();
+        
+        // Solo verificar mensaje para las flags de mantenimiento que requieren mensaje
+        if ((flagName === 'admin_maintenance_mode' || flagName === 'portal_maintenance_mode') && isActivating && !mensaje) {
+            alert('Debe proporcionar un mensaje de mantenimiento');
+            return;
+        }
+        
+        // Marcar como confirmado ANTES de procesar
+        modalConfirmed = true;
+        processFlagToggle(flagName, isActivating, mensaje);
+        flagConfirmModal.hide();
+    });
+    
+    function showFlagModal(flagName, isActivating) {
+        const activateForm = document.getElementById('flagActivateForm');
+        const deactivateForm = document.getElementById('flagDeactivateForm');
+        const confirmBtn = document.getElementById('confirmFlagBtn');
+        const modalTitle = document.getElementById('modalFlagName');
+        const messageContainer = document.getElementById('messageContainer');
+        
+        // Resetear estado de confirmación
+        modalConfirmed = false;
+        
+        // Configurar título
+        modalTitle.textContent = flagName;
+        
+        // Configurar contenido según la flag (admin_maintenance_mode o portal_maintenance_mode necesitan mensaje)
+        const needsMessage = (flagName === 'admin_maintenance_mode' || flagName === 'portal_maintenance_mode');
+        
+        if (needsMessage) {
+            if (isActivating) {
+                document.getElementById('activateQuestion').textContent = '¿Está seguro que desea activar el modo mantenimiento?';
+                document.getElementById('activateDescription').textContent = 'Los usuarios regulares no podrán acceder a la aplicación.';
+                messageContainer.style.display = 'block';
+                confirmBtn.innerHTML = '<i class="fas fa-tools"></i> Activar Mantenimiento';
+                confirmBtn.className = 'btn btn-warning';
+            } else {
+                document.getElementById('deactivateQuestion').textContent = '¿Está seguro que desea desactivar el modo mantenimiento?';
+                document.getElementById('deactivateDescription').textContent = 'Todos los usuarios podrán acceder normalmente a la aplicación.';
+                confirmBtn.innerHTML = '<i class="fas fa-play"></i> Desactivar Mantenimiento';
+                confirmBtn.className = 'btn btn-success';
+            }
+        } else {
+            if (isActivating) {
+                document.getElementById('activateQuestion').textContent = `¿Está seguro que desea activar la flag "${flagName}"?`;
+                document.getElementById('activateDescription').textContent = 'Esta acción puede cambiar el comportamiento de la aplicación.';
+                messageContainer.style.display = 'none';
+                confirmBtn.innerHTML = '<i class="fas fa-check"></i> Activar Flag';
+                confirmBtn.className = 'btn btn-success';
+            } else {
+                document.getElementById('deactivateQuestion').textContent = `¿Está seguro que desea desactivar la flag "${flagName}"?`;
+                document.getElementById('deactivateDescription').textContent = 'Esta acción puede cambiar el comportamiento de la aplicación.';
+                confirmBtn.innerHTML = '<i class="fas fa-times"></i> Desactivar Flag';
+                confirmBtn.className = 'btn btn-secondary';
+            }
+        }
+        
+        if (isActivating) {
+            activateForm.style.display = 'block';
+            deactivateForm.style.display = 'none';
+        } else {
+            activateForm.style.display = 'none';
+            deactivateForm.style.display = 'block';
+        }
+        
+        flagConfirmModal.show();
+    }
+    
+    function processFlagToggle(flagName, isActivating, mensaje) {
+        if (!currentToggle) {
+            console.error('No currentToggle available');
+            return;
+        }
+        
+        console.log('Processing flag toggle:', { flagName, isActivating, mensaje });
+        
+        // Guardar referencia local antes de que se pueda limpiar
+        const toggleRef = currentToggle;
+        const flagId = toggleRef.dataset.flagId;
+        
+        toggleRef.disabled = true;
+        
+        // Usar endpoint específico para mantenimiento del admin o endpoint normal para otras flags
+        if (flagName === 'admin_maintenance_mode') {
+            const action = isActivating ? 'activate' : 'deactivate';
+            const requestBody = { action: action };
+            
+            if (isActivating) {
+                requestBody.mensaje_mantenimiento = mensaje;
+            }
+            
+            fetch('/flags/toggle_maintenance', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(requestBody)
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Maintenance response:', data);
+                if (data.success) {
+                    updateToggleUI(toggleRef, data.new_state);
+                    try {
+                        showNotification(data.message, 'success');
+                    } catch (e) {
+                        console.error('Error showing notification:', e);
+                    }
+                    // Limpiar el campo de mensaje
+                    document.getElementById('flagMessage').value = '';
+                } else {
+                    // Revertir el toggle si hubo error
+                    toggleRef.checked = !isActivating;
+                    try {
+                        showNotification(data.error, 'error');
+                    } catch (e) {
+                        console.error('Error showing notification:', e);
+                    }
+                }
+            })
+            .catch(error => {
+                // Revertir el toggle si hubo error
+                toggleRef.checked = !isActivating;
+                try {
+                    showNotification('Error de conexión', 'error');
+                } catch (e) {
+                    console.error('Error showing notification:', e);
+                }
+                console.error('Error:', error);
+            })
+            .finally(() => {
+                toggleRef.disabled = false;
+            });
+        } else {
+            // Procesar flags normales (incluye portal_maintenance_mode y reviews_enabled)
+            const requestBody = { 'estado': isActivating };
+            
+            // Si es portal_maintenance_mode y se está activando, agregar mensaje
+            if (flagName === 'portal_maintenance_mode' && isActivating) {
+                requestBody.mensaje_mantenimiento = mensaje;
+            }
+            
+            fetch(`/flags/${flagId}/toggle`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify(requestBody)
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Normal flag response:', data);
+                if (data.success) {
+                    updateToggleUI(toggleRef, data.new_state);
+                    try {
+                        showNotification(data.message, 'success');
+                    } catch (e) {
+                        console.error('Error showing notification:', e);
+                    }
+                    // Limpiar el campo de mensaje
+                    document.getElementById('flagMessage').value = '';
+                } else {
+                    // Revertir el toggle si hubo error
+                    toggleRef.checked = !isActivating;
+                    try {
+                        showNotification(data.error || data.message, 'error');
+                    } catch (e) {
+                        console.error('Error showing notification:', e);
+                    }
+                }
+            })
+            .catch(error => {
+                // Revertir el toggle si hubo error
+                toggleRef.checked = !isActivating;
+                try {
+                    showNotification('Error de conexión', 'error');
+                } catch (e) {
+                    console.error('Error showing notification:', e);
+                }
+                console.error('Error:', error);
+            })
+            .finally(() => {
+                // Rehabilitar el switch
+                toggleRef.disabled = false;
+            });
+        }
+    }
+
+    
+    function updateToggleUI(toggle, newState) {
+        console.log('Updating toggle UI:', { flagId: toggle.dataset.flagId, newState });
+        const flagId = toggle.dataset.flagId;
+        const statusBadge = document.getElementById(`status-badge-${flagId}`);
+        
+        // Actualizar el estado del checkbox
+        toggle.checked = newState;
+        
+        // Actualizar el badge
+        if (newState) {
+            statusBadge.className = 'badge bg-success';
+            statusBadge.textContent = 'Activo';
+        } else {
+            statusBadge.className = 'badge bg-secondary';
+            statusBadge.textContent = 'Inactivo';
+        }
+    }
+    
+    // Manejar cancelación del modal
+    document.getElementById('flagConfirmModal').addEventListener('hidden.bs.modal', function () {
+        console.log('Modal closed, modalConfirmed:', modalConfirmed);
+        if (currentToggle && !modalConfirmed) {
+            console.log('Reverting toggle because modal was cancelled');
+            // Revertir el toggle solo si se canceló (no se confirmó)
+            currentToggle.checked = !currentToggle.checked;
+        }
+        
+        // Limpiar estado
+        if (currentToggle) {
+            currentToggle = null;
+        }
+        modalConfirmed = false;
+        
+        // Limpiar el campo de mensaje
+        document.getElementById('flagMessage').value = '';
+    });
+});
+
+// Función para mostrar notificaciones
+function showNotification(message, type) {
+    const alertClass = type === 'error' ? 'danger' : type;
+    const alertHtml = `
+        <div class="alert alert-${alertClass} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    
+    // Buscar un contenedor válido para insertar la notificación
+    let container = document.querySelector('.container-fluid');
+    if (!container) {
+        container = document.querySelector('main');
+    }
+    if (!container) {
+        container = document.body;
+    }
+    
+    // Insertar la alerta al principio del contenedor
+    container.insertAdjacentHTML('afterbegin', alertHtml);
+    
+    // Auto-eliminar después de 5 segundos
+    setTimeout(() => {
+        const alert = document.querySelector('.alert');
+        if (alert) {
+            alert.remove();
+        }
+    }, 5000);
+}
+</script>
+{% endblock %}

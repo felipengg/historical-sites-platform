@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+{% block title %}{{ 'Editar' if mode=='edit' else 'Crear' }} usuario{% endblock %}
+
+{% block content %}
+<h1 class="mb-3">{{ 'Editar' if mode=='edit' else 'Crear' }} usuario</h1>
+
+<form class="card card-body" method="post">
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label text-black">Nombre *</label>
+      <input class="form-control" type="text" name="nombre" required
+             value="{{ user.nombre if user else '' }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label text-black">Apellido *</label>
+      <input class="form-control" type="text" name="apellido" required
+             value="{{ user.apellido if user else '' }}">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label text-black">Email *</label>
+      <input class="form-control" type="email" name="email" required
+             value="{{ user.email if user else request.form.get('email', '') }}">
+      {% if error and 'email' in error %}
+        <div class="text-danger mt-1">{{ error }}</div>
+      {% endif %}
+    </div>
+    <div class="col-md-3">
+      <label class="form-label text-black">Contraseña *</label>
+      <input class="form-control" type="password" name="password" 
+        {% if mode=='create' %}required{% endif %}
+        {% if mode=='edit' %}placeholder="(nueva contraseña)"{% endif %}>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label text-black">Rol</label>
+      {% if mode=='edit' and user.rol_string == "superadmin" %} 
+        <input class="form-control" type="text" value="superadmin" disabled>
+        <input type="hidden" name="rol" value="superadmin">
+      {% else %}
+        <select class="form-select" name="rol" required>
+          {% set current_rol = user.rol if user else request.form.get('rol') %}
+          {% for opt in ["usuario", "editor", "admin"] %}
+            <option value="{{ opt }}" {{ 'selected' if current_rol==opt else '' }}>{{ opt }}</option>
+          {% endfor %}
+        </select>
+      {% endif %}
+    </div>
+    <div class="col-12 d-flex gap-2 mt-2">
+      <button class="btn btn-primary">Guardar</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('users.index') }}">Cancelar</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

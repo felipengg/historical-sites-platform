@@ -1,0 +1,77 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<h1>Tags</h1>
+
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+  <!-- Barra de búsqueda + filtro -->
+  <form method="get" style="display:flex; gap:0.5rem; margin:0;">
+    <input type="text" name="q" value="{{ q }}" placeholder="Buscar..." style="padding:0.4rem; border-radius:4px;">
+    <select name="order" style="padding:0.4rem; border-radius:4px;">
+      <option value="nombre" {% if order=="nombre" %}selected{% endif %}>Por nombre</option>
+      <option value="created_at" {% if order=="created_at" %}selected{% endif %}>Por fecha</option>
+    </select>
+    <button type="submit" class="btn btn-secondary">Filtrar</button>
+    {% if q or order != "nombre" %}
+      <a href="{{ url_for('tags.index') }}" class="btn btn-outline-secondary">Limpiar</a>
+    {% endif %}
+  </form>
+
+  <!-- Botón nuevo tag alineado a la derecha -->
+  <a href="{{ url_for('tags.create') }}">
+    <button type="button" class="btn btn-success"> Nuevo tag</button>
+  </a>
+</div>
+
+<!-- Tabla de tags -->
+<div class="table-responsive">
+<table class="table table-striped align-middle">
+  <thead style="background:#f4f4f4;">
+    <tr style="-webkit-text-fill-color: black;">
+      <th>Nombre</th>
+      <th>Slug</th>
+      <th>Creado</th>
+      <th style="text-align:center;">Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for tag in tags.items %}
+    <tr>
+      <td>{{ tag.nombre }}</td>
+      <td>{{ tag.slug }}</td>
+      <td>{{ tag.created_at.strftime("%d/%m/%Y") if tag.created_at else "-" }}</td>
+      <td style="text-align:center;">
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('tags.edit', id=tag.id) }}">Editar</a>
+        <form method="post" action="{{ url_for('tags.delete', id=tag.id) }}" style="display:inline;">
+          <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr>
+      <td colspan="5" style="text-align:center; color:gray;">No hay tags que coincidan con la búsqueda.</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<!-- Paginación -->
+<div style="margin-top:1rem; text-align:center;">
+  {% if tags.has_prev %}
+    <a href="?page={{ tags.prev_num }}&q={{ q }}&order={{ order }}">⬅ Anterior</a>
+  {% endif %}
+
+  <span style="margin:0 1rem;">Página {{ tags.page }} de {{ tags.pages }}</span>
+
+  {% if tags.has_next %}
+    <a href="?page={{ tags.next_num }}&q={{ q }}&order={{ order }}">Siguiente ➡</a>
+  {% endif %}
+</div>
+
+<!-- Info sobre cuántos tags se muestran -->
+<p style="margin-top:0.5rem; font-size:0.9rem; color:#666; text-align:center;">
+  Mostrando {{ tags.items|length }} de {{ tags.total }} tags (máx {{ tags.per_page }} por página)
+</p>
+
+{% endblock %}

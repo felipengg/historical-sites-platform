@@ -1,0 +1,7 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<h2>Sesión cerrada</h2>
+<p>Tu cuenta fue cerrada con éxito.</p>
+<a href="{{ url_for('auth.login') }}">Volver a iniciar sesión</a>
+{% endblock %}
