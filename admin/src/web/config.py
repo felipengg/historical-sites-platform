@@ -8,12 +8,6 @@ class Config:
     TESTING = False
     FLASK_SESSION_TYPE = "filesystem"
 
-    ## Por si falla algo de las env variables
-    if environ.get("DEBUG_SHOW_ENV_KEYS") == "True":
-        print("=== ALL ENVIRONMENT VARIABLES ===")
-        for key, value in environ.items():
-            print(f"{key}: {value}")
-
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_size": 10,
         "pool_recycle": 60,
@@ -32,9 +26,9 @@ class ProductionConfig(Config):
     MINIO_SECURE = True
     MINIO_BUCKET = "grupo41"
 
-    MINIO_AUTO_WIPE = getenv("MINIO_AUTO_WIPE", False)
+    MINIO_AUTO_WIPE = False
 
-    SECRET_KEY = environ.get(".ENV_SECRET_KEY")
+    SECRET_KEY = environ.get("SECRET_KEY") or environ.get(".ENV_SECRET_KEY")
 
     SQLALCHEMY_DATABASE_URI = environ.get("DATABASE_URL")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -53,12 +47,12 @@ class ProductionConfig(Config):
 
 class DevelopmentConfig(Config):
     MINIO_SERVER = getenv("MINIO_SERVER", "localhost:9000")
-    MINIO_ACCESS_KEY = getenv("MINIO_ACCESS_KEY", "admin")
-    MINIO_SECRET_KEY = getenv("MINIO_SECRET_KEY", "admin12345")
+    MINIO_ACCESS_KEY = getenv("MINIO_ACCESS_KEY")
+    MINIO_SECRET_KEY = getenv("MINIO_SECRET_KEY")
     MINIO_SECURE = False
     MINIO_BUCKET = getenv("MINIO_BUCKET", "sitios-historicos")
 
-    MINIO_AUTO_WIPE = getenv("MINIO_AUTO_WIPE", True)
+    MINIO_AUTO_WIPE = getenv("MINIO_AUTO_WIPE", "").lower() == "true"
 
     SECRET_KEY = getenv("SECRET_KEY")
     DEBUG = True
